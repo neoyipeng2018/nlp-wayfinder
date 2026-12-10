@@ -29,7 +29,7 @@
 | 3 | Mask change during the fine-tune only, with a low learning rate. | GLUE 89.4 against 88.6 (2B) and 90.9 against 90.4 (9B), bidirectional against causal with last-token pooling. Decider: "improves performance", no number. | 2B, 9B, 4B, 27B | Low. Ticket 142 has the code for Qwen3. For Qwen3.5 the Decider source has a hook of about 25 lines. | **Test on dev** (3 seeds) |
 | 4 | LLM2Vec MNTP adapter, then the mask change. | Ours: +0.010 pooled dev, one seed. BidirLM: a masking phase is necessary for sequence classification at 0.6B (XNLI +2.7 for Qwen3-0.6B). | 0.6B to 8B | Low for Qwen3-4B (the adapter exists). High for Qwen3.5-4B (no adapter exists; you must train one). | **Test on dev** as one arm of test 3, Qwen3-4B only |
 | 5 | Target first in the prompt (market or theme before the passage) with causal attention. | No direct measurement. Decider says that the state must see the question. | 4B, 27B | Zero. A prompt change. | **Test on dev** |
-| 6 | Pooling: last token for causal; mean or last token for bidirectional. | With causal attention, last token 88.6 against mean 84.5 (GLUE, 2B). With bidirectional attention, the pooling choice has almost no effect. | 2B, 9B, 3B | Zero. | **Use** last token or marker. **Drop** attention pooling. |
+| 6 | Pooling: last token for causal; mean or last token for bidirectional. | With causal attention, last token 88.6 against mean 84.5 (GLUE, 2B). With bidirectional attention, no pooling method is best at the two sizes (range 0.7 to 1.2 points). | 2B, 9B, 3B | Zero. | **Use** last token or marker. **Drop** attention pooling. |
 | 7 | Soft teacher labels (KL loss to the teacher distribution). | Decider: better than cross-entropy on the same data. No number. | 27B to 4B | Low if the teacher gives probabilities. | **Test on dev** |
 | 8 | Echo or repeat-the-input prompt. | MTEB classification 77.43 against 76.57 for embeddings (Mistral-7B). Token labelling: Qwen3-4B 81.02 against 78.33 for the full mask change. | 1.7B to 9B | The input length is two times or more. Thus the daily cost is two times or more. | **Drop** |
 | 9 | Diffusion or masked pretraining of our own (Perplexity `pplx-embed`, BidirLM). | Retrieval only: 40.6 against 39.9 nDCG@10 at 0.6B. BidirLM: XNLI +2.7 at 0.6B. | 0.6B, 1.7B, 4B | Very high. Perplexity used about 250B tokens. BidirLM used 10B tokens on 96 GPUs. | **Drop** |
@@ -105,7 +105,7 @@ BidirLM (below) found that contrastive-only models lose quality in a fine-tune. 
   - 2B: bidirectional 89.4. Causal: mean 84.5, attention 86.0, last token 88.6.
   - 9B: bidirectional 90.9. Causal: mean 87.5, attention 88.4, last token 90.4.
   - **Correction to ticket 141.** Ticket 141 gave "84.5 → 89.4" as the gain. The 84.5 is causal attention with mean pooling, which is a bad pairing. Against causal with last-token pooling the gain is +0.8 at 2B and +0.5 at 9B.
-  - With bidirectional attention, the best and worst pooling differ by 0.4 at 2B (89.0 to 89.4).
+  - With bidirectional attention, the pooling results are in a range of 0.7 at 2B (88.7 to 89.4) and 1.2 at 9B (89.7 to 90.9). Mean pooling is best at 2B. Last-token pooling is best at 9B. The authors say that no one pooling method is best at the two sizes.
   - Dropout of 0.1 on the attention softmax and the feed-forward outputs helped. More than 0.1 made the result worse.
 - **LS-LLaMA** ([arXiv 2310.01208](https://arxiv.org/abs/2310.01208), Table 2) **[A]**. LoRA r=12, learning rate 8e-5. Accuracy on SST-2 / AGNews / Twitter-Fin / SST-5:
   - LLaMA-2-7B causal: 96.67 / 95.38 / 91.87 / 62.31.
@@ -159,7 +159,7 @@ Ticket 141 has the data. The Gemma Encoder method is the mask change of 2.1, whi
 
 - Causal attention: use the last token. Gemma Encoder: 88.6 (last) against 84.5 (mean) at 2B **[A]**.
 - [arXiv 2512.12677](https://arxiv.org/abs/2512.12677), Table 8 **[A]**: Llama-3.2-3B, causal, LoRA. Last token 0.853 / 0.866 and mean 0.864 / 0.851 micro-F1 on the two data sets. Max pooling was 1 to 2.5 points lower. A new learnable [CLS] token failed (0.301 and 0.000).
-- Bidirectional attention: mean and last token are almost equal (Gemma Encoder). BidirLM uses mean pooling for bidirectional models. LS-LLaMA found max pooling best without a mask. Decider reads a marker token.
+- Bidirectional attention: there is no consistent winner between mean and last token (Gemma Encoder: mean is best at 2B, last token is best at 9B). BidirLM uses mean pooling for bidirectional models. LS-LLaMA found max pooling best without a mask. Decider reads a marker token.
 - **Use** the last token or a marker token. Do not add a new [CLS] token. Do not add attention pooling.
 
 ## 3. Answers to the other questions
